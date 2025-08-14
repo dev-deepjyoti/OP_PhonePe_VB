@@ -1,0 +1,64 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title></title>
+</head>
+<body>
+  <h3>Order ID: <span id="orderID"></span></h3>
+  <div id="success" style="display:none">
+    <h1>Payment succeeded</h1>
+  </div>
+  <div id="failure" style="display:none">
+    <h1>Payment Failed</h1>
+  </div>
+  <script src="jquery-3.7.0.min.js"></script>
+  <script>    
+    const params = new URLSearchParams(window.location.search);  
+    const orderID = params.get("oID");
+    checkPaymentStatus(orderID);
+
+    async function checkPaymentStatus(orderID) {
+      try {
+        if (!orderID) {
+          alert('No order ID provided.');
+          return;
+        }
+
+        $('#orderID').text(orderID);
+
+        const res = await fetch("https://localhost:44365/api/payment/status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ merchantOrderId: orderID })
+        });
+
+        if (!res.ok) throw new Error(`HTTP ${res.status} - ${res.statusText}`);
+
+        const result = await res.json();
+
+        if (!result.success) {
+          alert(result.message || 'Failed to get payment status.');
+          return;
+        }
+
+        const paymentData = result.data;
+
+        if (paymentData?.state === "COMPLETED") {          
+          console.log("COMPLETED PAYMENT STATUS:", paymentData);
+          alert("Check console.log");
+        } else if (paymentData?.state === "FAILED") {
+          console.log("FAILED PAYMENT STATUS:", paymentData);
+          alert("Check console.log");
+        } else {
+          console.log("UNKNOWN PAYMENT STATUS:", paymentData);
+          alert("Check console.log");
+        }
+
+      } catch (error) {
+        alert(`Error: ${error.message}`);
+      }
+    }
+  </script>
+</body>
+</html>

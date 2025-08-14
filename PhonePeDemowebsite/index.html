@@ -1,0 +1,98 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>PhonePe API Test</title>
+</head>
+<body>
+  <h2>PhonePe Payment Test</h2>
+
+  <form id="paymentForm">
+    <label>Order ID: </label>
+    <input type="text" id="orderId" value="ORD12345" required><br><br>
+
+    <label>Amount (₹): </label>
+    <input type="number" id="amount" step="0.01" value="100.00" required><br><br>
+
+    <label>Mobile: </label>
+    <input type="text" id="mobile" value="9999999999" required><br><br>
+
+    <button type="submit">Initiate Payment</button>
+  </form>
+
+  <div id="paymentContainer" style="margin-top:20px;"></div>
+
+  <pre id="response"></pre>
+
+  <script src="https://mercury.phonepe.com/web/bundle/checkout.js"></script>
+
+  <script>
+    document.getElementById("paymentForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+
+      const payload = {
+        OrderId: document.getElementById("orderId").value,
+        Amount: parseFloat(document.getElementById("amount").value),
+        Mobile: document.getElementById("mobile").value
+      };
+
+      try {
+        const res = await fetch("https://localhost:44365/api/payment/initiate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const responseBox = document.getElementById("response");
+        responseBox.textContent = "Processing payment...";
+
+        if (!res.ok) throw new Error(`HTTP ${res.status} - ${res.statusText}`);
+
+        const data = await res.json();
+
+        // Check PhonePe response code
+        if (data.code && data.code !== "SUCCESS") {          
+          document.getElementById("response").textContent =
+            `PhonePe Error: ${data.message || data.code}`;
+          return;
+        }
+
+        //check if order created for payment.
+        if (data.success && data.tokenUrl) {         
+          PhonePeCheckout.transact({
+            tokenUrl: data.tokenUrl,
+            callback: callback,
+            type: "IFRAME",
+           
+            //callback: function (resp) {
+            //  console.log("Payment finished:", resp);
+            //  responseBox.textContent = JSON.stringify(resp, null, 2);
+            //  // Optionally call backend to verify transaction here
+            //}
+          });
+        } else {
+          document.getElementById("response").textContent = JSON.stringify(data, null, 2);
+        }
+      } catch (error) {
+        document.getElementById("response").textContent = "Error: " + error.message;
+      }
+    });
+
+    function callback(response) {
+      const responseBox = document.getElementById("response");
+      if (response === 'USER_CANCEL') {
+        PhonePeCheckout.closePage();
+        responseBox.textContent = "";
+        alert('You cancelled the payment.');       
+        return;
+      } else if (response === 'CONCLUDED') {
+        responseBox.textContent = ""; 
+        //Get merchant order id
+        var orderID = document.getElementById("orderId").value;
+        window.location.href = `pmtresponse.html?oID=${orderID}`;
+        return;
+      }
+    }
+  </script>
+</body>
+</html>
